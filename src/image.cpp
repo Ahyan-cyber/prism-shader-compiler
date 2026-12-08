@@ -3,7 +3,7 @@
 #include <algorithm>
 
 Image::Image(int width, int height)
-    : width_(std::max(0, width)), height_(std::max(0, height)), pixels_(width*height) {}
+    : width_(std::max(0, width)), height_(std::max(0, height)), pixels_(width_*height_) {}
 
 int Image::width() const {
     return width_;
