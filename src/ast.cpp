@@ -3,9 +3,6 @@
 #include <cmath>
 #include <algorithm>
 
-template<class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
-template<class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
-
 ExprPtr make_number(double value){
     return std::make_unique<ExprNode>(ExprNode{NumberNode{value}});
 }

@@ -4,6 +4,9 @@
 #include <string>
 #include <variant>
 
+template<class... Ts> struct overloaded : Ts... { using Ts::operator()...; };
+template<class... Ts> overloaded(Ts...) -> overloaded<Ts...>;
+
 enum class UnaryOp {Neg, Sin, Cos, Sqrt, Abs};
 enum class BinaryOp {Add, Sub, Mul, Div, Pow};
 
