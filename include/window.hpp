@@ -6,6 +6,17 @@
 
 struct GLFWwindow;
 
+enum class WindowAction {
+    None,
+    Preset1,
+    Preset2,
+    Preset3,
+    Preset4,
+    TogglePause,
+    ResetTime,
+    HotReload
+};
+
 class ShaderWindow{
 private:
     int tex_width_;
@@ -27,4 +38,6 @@ public:
     bool should_close() const;
     double elapsed_time() const;
     void set_title(const std::string& title);
+
+    WindowAction poll_action() const;
 };

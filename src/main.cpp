@@ -1,5 +1,6 @@
 #include <iostream>
 #include <string>
+#include <vector>
 
 #include "image.hpp"
 #include "ast.hpp"
@@ -21,6 +22,23 @@ BytecodeProgram build_shader(const std::string& src){
     ast = fold_constants(std::move(ast));
     return compile(ast);
 }
+
+struct ShaderProgramSet{
+    std::string name;
+    BytecodeProgram r;
+    BytecodeProgram g;
+    BytecodeProgram b;
+};
+
+ShaderProgramSet compile_shader_set(const std::string& name, const std::string& sr, const std::string& sg, const std::string& sb){
+    return ShaderProgramSet{
+        name,
+        build_shader(sr),
+        build_shader(sg),
+        build_shader(sb),
+    };
+}
+
 
 int main(int argc, char* argv[]){
     try{
@@ -81,20 +99,93 @@ int main(int argc, char* argv[]){
         const int tex_h = 400;
         ShaderWindow window(800, 800, tex_w, tex_h, "C++ Bytecode Shader Engine");
 
+        std::vector<ShaderProgramSet> presets = {
+            compile_shader_set(
+                "1: Wave Interference",
+                "0.5 + 0.5 * sin((x - 0.5) * (2.0 * 3.14159 * 6.0) + cos((y - 0.5) * (3.0 ^ 2 + 4.0 ^ 2) + t * 2.5))",
+                "0.5 + 0.5 * cos(sqrt((x - 0.5)^2 + (y - 0.5)^2) * (10.0 * 4.0) - t * 5.0)",
+                "0.5 + 0.5 * sin((x + y) * (5.0 * 4.0) + t * 3.0)"
+            ),
+            compile_shader_set(
+                "2: Warp Tunnel",
+                "0.5 + 0.5 * sin(1.5 / (sqrt((x - 0.5)^2 + (y - 0.5)^2) + 0.05) + t * 6.0)",
+                "0.5 + 0.5 * cos(1.5 / (sqrt((x - 0.5)^2 + (y - 0.5)^2) + 0.05) + t * 6.0 + (x - 0.5) * (y - 0.5) * 40.0)",
+                "0.25 / (abs(sqrt((x - 0.5)^2 + (y - 0.5)^2) - (0.25 + 0.1 * sin(t * 3.0))) + 0.04)"
+            ),
+            compile_shader_set(
+                "3: Demoscene Plasma",
+                "0.5 + 0.5 * sin(x * 10.0 + t * 2.0 + sin(y * 10.0 + t * 1.5))",
+                "0.5 + 0.5 * sin(sqrt(((x - 0.5) + 0.25 * sin(t))^2 + ((y - 0.5) + 0.25 * cos(t * 1.3))^2) * 24.0 - t * 4.0)",
+                "0.5 + 0.5 * cos((x - y) * 14.0 + sin(x * 8.0 - t * 2.5) * 2.0)"
+            ),
+            compile_shader_set(
+                "4: Orbiting Metaballs",
+                "0.06 / (sqrt((x - (0.5 + 0.25 * cos(t * 2.0)))^2 + (y - (0.5 + 0.25 * sin(t * 2.0)))^2) + 0.02)",
+                "0.06 / (sqrt((x - (0.5 - 0.25 * cos(t * 2.0)))^2 + (y - (0.5 - 0.25 * sin(t * 2.0)))^2) + 0.02)",
+                "0.08 / (abs(sqrt((x - (0.5 + 0.25 * cos(t * 2.0)))^2 + (y - (0.5 + 0.25 * sin(t * 2.0)))^2) - sqrt((x - (0.5 - 0.25 * cos(t * 2.0)))^2 + (y - (0.5 - 0.25 * sin(t * 2.0)))^2)) + 0.05)"
+            )
+        };
+
+        ShaderProgramSet curr = presets[0];
+
+        std::cout << "\nControls (focus OpenGL window):\n"
+                  << "  [1-4]   Switch shader preset\n"
+                  << "  [Space] Pause / Resume animation\n"
+                  << "  [R]     Reset time (t = 0)\n"
+                  << "  [H]     Hot-reload custom formulas from terminal\n"
+                  << "  [Esc]   Quit\n\n";
+
+        double prev_wall_time = window.elapsed_time();
+        double last_fps_time = prev_wall_time;
+        double sim_time = 0.0;
+        bool paused = false;
         int frame_count = 0;
-        double last_fps_time = window.elapsed_time();
 
         while(!window.should_close()){
-            double t = window.elapsed_time();
+            double now = window.elapsed_time();
+            double dt = now - prev_wall_time;
+            prev_wall_time = now;
+            if(!paused) sim_time += dt;
+
+            switch(window.poll_action()){
+                case WindowAction::Preset1     : curr = presets[0]; break;
+                case WindowAction::Preset2     : curr = presets[1]; break;
+                case WindowAction::Preset3     : curr = presets[2]; break;
+                case WindowAction::Preset4     : curr = presets[3]; break;
+                case WindowAction::TogglePause : paused = !paused ; break;
+                case WindowAction::ResetTime   : sim_time = 0.0   ; break;
+                case WindowAction::HotReload   :{
+                    std::cout << "\n--- Hot-Reload Custom Shader ---\n";
+                    std::string nr, ng, nb;
+                    std::cout << "R formula: ";
+                    std::getline(std::cin, nr);
+                    std::cout << "G formula: ";
+                    std::getline(std::cin, ng);
+                    std::cout << "B formula: ";
+                    std::getline(std::cin, nb);
+
+                    try{
+                        curr = compile_shader_set("Custom", nr, ng, nb);
+                        std::cout << "Hot-reloaded successfully!\n";
+                    }
+                    catch (const std::exception& e) {
+                        std::cerr << "Hot-reload failed (keeping previous shader): " << e.what() << '\n';
+                    }
+
+                    prev_wall_time = window.elapsed_time();
+                    break;
+                }
+                case WindowAction::None : break;
+            }
 
             for(int y=0; y<tex_h; y++){
                 for(int x=0; x<tex_w; x++){
                     double u = static_cast<double>(x) / (tex_w - 1);
                     double v = static_cast<double>(y) / (tex_h - 1);
 
-                    double r = vm.execute(prog_r, u, v, t);
-                    double g = vm.execute(prog_g, u, v, t);
-                    double b = vm.execute(prog_b, u, v, t);
+                    double r = vm.execute(curr.r, u, v, sim_time);
+                    double g = vm.execute(curr.g, u, v, sim_time);
+                    double b = vm.execute(curr.b, u, v, sim_time);
 
                     window.set_pixel(x, y, r, g, b);
                 }
@@ -102,10 +193,10 @@ int main(int argc, char* argv[]){
             window.present();
 
             frame_count++;
-            if(t - last_fps_time >= 1){
-                window.set_title("C++ Bytecode Shader Engine | " + std::to_string(frame_count) + " FPS");
+            if(now - last_fps_time >= 1){
+                window.set_title("Shader Engine [" + curr.name + "] | " + std::to_string(frame_count) + " FPS");
                 frame_count = 0;
-                last_fps_time = t;
+                last_fps_time = now;
             }
         }
     }

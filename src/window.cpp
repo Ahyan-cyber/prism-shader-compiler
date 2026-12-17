@@ -74,3 +74,31 @@ double ShaderWindow::elapsed_time() const {
 void ShaderWindow::set_title(const std::string& title){
     glfwSetWindowTitle(window_, title.c_str());
 }
+
+WindowAction ShaderWindow::poll_action() const {
+    struct KeyMapping{
+        int glfw_key;
+        WindowAction action;
+    };
+
+    static const KeyMapping mappings[] = {
+        { GLFW_KEY_1,     WindowAction::Preset1 },
+        { GLFW_KEY_2,     WindowAction::Preset2 },
+        { GLFW_KEY_3,     WindowAction::Preset3 },
+        { GLFW_KEY_4,     WindowAction::Preset4 },
+        { GLFW_KEY_SPACE, WindowAction::TogglePause },
+        { GLFW_KEY_R,     WindowAction::ResetTime },
+        { GLFW_KEY_H,     WindowAction::HotReload }
+    };
+    
+    static bool was_pressed[7] = { false };
+
+    WindowAction triggered = WindowAction::None;
+    for(int i=0; i<7; i++){
+        bool is_pressed = (glfwGetKey(window_, mappings[i].glfw_key) == GLFW_PRESS);
+        if(is_pressed && !was_pressed[i] && triggered == WindowAction::None)
+            triggered = mappings[i].action;
+        was_pressed[i] = is_pressed;
+    }
+    return triggered;
+}
