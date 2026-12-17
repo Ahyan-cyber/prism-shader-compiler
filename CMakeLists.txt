@@ -10,5 +10,6 @@ add_executable(shader_engine
     src/lexer.cpp
     src/parser.cpp
     src/compiler.cpp
+    src/vm.cpp
 )
 target_compile_options(shader_engine PRIVATE -Wall -Wextra)
